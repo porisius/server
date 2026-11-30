@@ -128,7 +128,10 @@ HTTPServer::HTTPServer(Scheduler& scheduler)
                     std::unordered_set<std::string> textToOmit{
                         "logging.",
                         "network.",
-                        "password", // Just in case
+                        "launcher.", // the admin token and server-side paths; the manifest publishes what players need
+                        "password",  // Just in case
+                        "token",
+                        "secret",
                     };
 
                     settings::visit(
