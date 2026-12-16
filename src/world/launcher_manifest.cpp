@@ -20,6 +20,7 @@
 */
 
 #include "launcher_manifest.h"
+#include "launcher_mirror.h"
 
 #include "common/logging.h"
 #include "common/settings.h"
@@ -513,15 +514,12 @@ auto LauncherManifest::build() -> nlohmann::ordered_json
         };
     }
 
-    if (settings::get<bool>("launcher.DIRECT_UPDATER_ENABLED"))
+    // Client file mirror (launcher_mirror.h): launchers look files up here by their official
+    // signature before asking PlayOnline's patch servers
+    if (const auto objects = launcher_mirror::objectsUrl(); !objects.empty())
     {
-        j["directUpdater"] = {
-            { "enabled", true },
-            { "provider", settings::get<std::string>("launcher.DIRECT_UPDATER_PROVIDER") },
-            { "version", settings::get<std::string>("launcher.DIRECT_UPDATER_VERSION") },
-            { "url", settings::get<std::string>("launcher.DIRECT_UPDATER_URL") },
-            { "archiveSha256", settings::get<std::string>("launcher.DIRECT_UPDATER_ARCHIVE_SHA256") },
-            { "executableSha256", settings::get<std::string>("launcher.DIRECT_UPDATER_EXECUTABLE_SHA256") },
+        j["clientMirror"] = {
+            { "objectsUrl", objects },
         };
     }
 
@@ -668,6 +666,8 @@ auto LauncherManifest::adminStatus(uint32_t playersOnline) -> nlohmann::ordered_
             { "versions", versions },
         };
     }
+
+    j["mirror"] = launcher_mirror::status();
 
     return j;
 }

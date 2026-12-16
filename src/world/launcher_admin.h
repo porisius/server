@@ -37,5 +37,8 @@ class LauncherManifest;
 //   PUT  /api/launcher/admin/state                  {"updateApproved","maintenance","motd"}; null clears
 //   POST /api/launcher/admin/xiloader               {"action":"promote"|"rollback","version":"3.0.1"?}
 //   PUT  /api/launcher/admin/verify/<clientVersion> a verification manifest (verify/<version>.json)
+//   POST /api/launcher/admin/mirror/missing         {"objects":[names]} -> {"missing":[names]}
+//   PUT  /api/launcher/admin/mirror/objects/<name>?offset=<n>  one piece (32 MB or less) of a
+//                                                   client file for the mirror (launcher_mirror.h)
 //
 void registerLauncherAdminRoutes(httplib::Server& server, LauncherManifest& manifest, std::function<uint32_t()> playersOnline);

@@ -15,6 +15,7 @@ script or systemd unit to keep in sync. Every request builds the manifest from:
 | `launcher` | version from `LAUNCHER_VERSION_FILE`, SHA-256 of `LAUNCHER_FILE`; omitted if either is missing |
 | `lsbCommit` | the git commit xi_world was built from |
 | `serverFingerprint` | the key in `LOGIN_CERT_FILE` (`login.cert`), in xiloader 3's `SHA256:...` form |
+| `clientMirror` | `PUBLIC_BASE_URL/MIRROR_DIR/objects/`; left out unless `MIRROR_ENABLED` |
 
 Hashes are cached per file and recomputed when its size or modification time changes.
 
@@ -45,7 +46,7 @@ who pinned the old one are refused until their launcher reads the new manifest.
 2. In `settings/network.lua`, set `ENABLE_HTTP = true`. Keep `HTTP_HOST = 'localhost'`.
 3. Rebuild and restart xi_world. It logs
    `Serving launcher manifest on http://localhost:8088/api/launcher/manifest.json`.
-4. Install `nginx-launcher.conf.example` as a site. It maps the public `/manifest.json` to that
+4. Install `nginx-launcher.conf.example` as a site (or use `Caddyfile.example` with Caddy). It maps the public `/manifest.json` to that
    route, so existing launchers keep working with no change.
 5. Check: `curl -s https://ffxi.example.com/manifest.json`
 
@@ -141,3 +142,34 @@ Treat the token like a password: anyone holding it can hold updates, post a mess
 xiloader between versions you've staged, and replace verification manifests. It can't run
 commands or read anything else on the server. To change it, edit `ADMIN_TOKEN` and run
 `reload_settings`; to turn the API off, blank it and restart xi_world.
+
+## Client file mirror
+
+PlayOnline's patch servers are slow, and their protocol isn't HTTP, so a LAN cache can't help.
+Instead, one PC that has updated uploads the FFXI files that changed, and every launcher that
+plays on this server downloads them from here.
+
+1. In `settings/launcher.lua`: `MIRROR_ENABLED = true` (and `MIRROR_DIR` if `client` doesn't suit),
+   then `reload_settings`. `FILES_ROOT` and `PUBLIC_BASE_URL` must be set.
+2. Serve `FILES_ROOT/client/objects/` at `PUBLIC_BASE_URL/client/objects/`: the
+   `/client/objects/` block in `Caddyfile.example` or `nginx-launcher.conf.example`. Allow
+   request bodies of 40 MB on `/api/launcher/admin/` for uploads.
+3. In Crystal, after updating FFXI: Settings -> Server -> **Upload changed files**. Choose
+   "Newest version" for a normal patch, or "Everything updated since install" to seed the mirror.
+
+How it stays safe and simple:
+
+- Files are named by the signature PlayOnline's own file list (`patch.cfg`) gives them:
+  `objects/<two hex>/<length>-<byte sum>-<md5 word>`. A name never changes meaning, so there are no
+  per-version folders and nothing to clean up when a version moves on. Old objects are only
+  dead weight; delete the `objects` folder to start over.
+- A launcher checks each mirrored file against the official list before using it, exactly as
+  for a PlayOnline download. Anything missing, stale or damaged here just comes from PlayOnline.
+- xi_world checks an upload's signature against its name before publishing it, and discards it
+  otherwise. Uploads go in 32 MB pieces, so httplib's 100 MB body limit stays untouched.
+- The files are served to anyone who can reach the URL. They're Square Enix's client files: to
+  keep them in the house, restrict `/client/objects/` to your LAN in Caddy or nginx; launchers
+  elsewhere then fall back to PlayOnline.
+
+In a container (AMP), `FILES_ROOT` has to be a persistent volume, and the web server needs to
+read the same folder.

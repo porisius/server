@@ -21,6 +21,7 @@
 
 #include "launcher_admin.h"
 #include "launcher_manifest.h"
+#include "launcher_mirror.h"
 
 #include "common/logging.h"
 #include "common/settings.h"
@@ -28,6 +29,7 @@
 #include <openssl/crypto.h>
 
 #include <chrono>
+#include <cstdint>
 #include <string>
 #include <thread>
 
@@ -150,4 +152,42 @@ void registerLauncherAdminRoutes(httplib::Server& server, LauncherManifest& mani
                                                                       }
                                                                       reply(res, 200, nlohmann::ordered_json{ { "stored", req.matches[1].str() } });
                                                                   }));
+
+    // Client file mirror (launcher_mirror.h)
+    server.Post("/api/launcher/admin/mirror/missing", guarded([](const httplib::Request& req, httplib::Response& res)
+                                                             {
+                                                                 const auto body   = nlohmann::json::parse(req.body, nullptr, false);
+                                                                 const auto names  = body.is_object() && body.contains("objects") ? body["objects"] : nlohmann::json();
+                                                                 const auto result = launcher_mirror::missing(names);
+                                                                 reply(res, result.contains("error") ? 400 : 200, result);
+                                                             }));
+
+    server.Put(R"(/api/launcher/admin/mirror/objects/([0-9]{1,10}-[0-9a-f]{8}-[0-9a-f]{8}))",
+               guarded([](const httplib::Request& req, httplib::Response& res)
+                       {
+                           std::uint64_t offset = 0;
+                           const auto    text   = req.get_param_value("offset");
+                           if (!text.empty())
+                           {
+                               if (text.size() > 10 || text.find_first_not_of("0123456789") != std::string::npos)
+                               {
+                                   fail(res, 400, "offset must be a number");
+                                   return;
+                               }
+                               offset = std::stoull(text);
+                           }
+
+                           const auto name   = req.matches[1].str();
+                           const auto result = launcher_mirror::storeChunk(name, offset, req.body);
+                           if (!result.error.empty())
+                           {
+                               reply(res, result.status, nlohmann::ordered_json{ { "error", result.error }, { "received", result.received } });
+                               return;
+                           }
+                           if (result.complete && offset + req.body.size() == result.received)
+                           {
+                               ShowInfoFmt("Launcher mirror: stored {}", name);
+                           }
+                           reply(res, 200, nlohmann::ordered_json{ { "received", result.received }, { "complete", result.complete } });
+                       }));
 }

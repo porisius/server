@@ -1,0 +1,67 @@
+# Caddy in front of the launcher manifest, downloads, verification files and client mirror.
+# The same layout as nginx-launcher.conf.example.
+#
+# /manifest.json and the admin API go to xi_world's HTTP server (network.HTTP_HOST stays
+# 'localhost'). Everything else is static files from launcher.FILES_ROOT.
+#
+# Replace ffxi.example.com, /var/www/lsb-launcher (launcher.FILES_ROOT) and 127.0.0.1:8088
+# (network.HTTP_PORT; in a container, the address xi_world's HTTP port is published on), then:
+#   caddy validate --config Caddyfile && caddy reload --config Caddyfile
+# Caddy gets and renews the certificate itself.
+
+ffxi.example.com {
+	root * /var/www/lsb-launcher
+
+	# Live manifest, built by xi_world on every request
+	handle /manifest.json {
+		rewrite * /api/launcher/manifest.json
+		reverse_proxy 127.0.0.1:8088
+		header Cache-Control "no-store"
+	}
+
+	# Admin API for Crystal's Settings -> Server tab; xi_world checks the token
+	# (launcher.ADMIN_TOKEN). Mirror uploads arrive in 32 MB pieces.
+	# Caddy has no built-in rate limit; a wrong token already waits 1 s in xi_world.
+	handle /api/launcher/admin/* {
+		request_body {
+			max_size 40MB
+		}
+		reverse_proxy 127.0.0.1:8088 {
+			header_up X-Forwarded-For {remote_host}
+		}
+		header Cache-Control "no-store"
+	}
+
+	# The rest of xi_world's API stays private
+	handle /api/* {
+		respond 404
+	}
+
+	# The manifest's SHA-256 must describe the bytes clients actually get, so never cache these
+	@pinned path /downloads/LSBLauncher.exe /downloads/LSBLauncher.version /downloads/xiloader.exe
+	handle @pinned {
+		header Cache-Control "no-store"
+		file_server
+	}
+
+	handle /downloads/* {
+		header Cache-Control "public, max-age=300"
+		file_server
+	}
+
+	handle /verify/* {
+		header Cache-Control "public, max-age=300"
+		file_server
+	}
+
+	# Client file mirror (launcher.MIRROR_DIR = 'client'). An object's name is its content's
+	# signature, so it never changes: cache it as long as you like.
+	handle /client/objects/* {
+		header Cache-Control "public, max-age=31536000, immutable"
+		file_server
+	}
+
+	handle {
+		respond 404
+	}
+}

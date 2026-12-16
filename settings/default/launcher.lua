@@ -86,15 +86,16 @@ xi.settings.launcher =
     -- They take effect at once and win over the values in this file. Relative to xi_world's folder.
     STATE_FILE = 'launcher-state.json',
 
+    -- Client file mirror. FFXI files uploaded from Crystal (Settings -> Server -> Upload changed
+    -- files) are kept under FILES_ROOT/MIRROR_DIR/objects and served from
+    -- PUBLIC_BASE_URL/MIRROR_DIR/objects/. Launchers fetch the files an update needs from here
+    -- and check each against PlayOnline's own file list; anything missing or wrong still comes
+    -- from PlayOnline. Your web server (Caddy, nginx) has to serve that folder: see
+    -- tools/launcher/README.md.
+    MIRROR_ENABLED = false,
+    MIRROR_DIR     = 'client',
+
     -- Comma-separated list, e.g. '192.168.1.0/24,10.0.0.0/8'
     LAN_CIDRS      = '',
     HAIRPIN_ON_LAN = true,
-
-    -- Optional direct FFXI updater (e.g. Kuluu). Left out of the manifest when disabled.
-    DIRECT_UPDATER_ENABLED           = false,
-    DIRECT_UPDATER_PROVIDER          = '',
-    DIRECT_UPDATER_VERSION           = '',
-    DIRECT_UPDATER_URL               = '',
-    DIRECT_UPDATER_ARCHIVE_SHA256    = '',
-    DIRECT_UPDATER_EXECUTABLE_SHA256 = '',
 }

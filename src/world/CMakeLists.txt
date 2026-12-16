@@ -17,6 +17,8 @@ set(SOURCES
     ipc_server.h
     launcher_admin.cpp
     launcher_admin.h
+    launcher_mirror.cpp
+    launcher_mirror.h
     launcher_manifest.cpp
     launcher_manifest.h
     party_system.cpp

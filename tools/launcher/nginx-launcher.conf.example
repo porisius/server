@@ -54,7 +54,7 @@ server {
         proxy_pass http://lsb_world_http;
         proxy_set_header Host $host;
         proxy_set_header X-Forwarded-For $remote_addr;
-        client_max_body_size 32m;     # verification manifests
+        client_max_body_size 40m;     # verification manifests, mirror uploads (32 MB pieces)
         proxy_read_timeout 60s;
         add_header Cache-Control "no-store" always;
     }
@@ -78,6 +78,14 @@ server {
     location /verify/ {
         autoindex off;
         add_header Cache-Control "public, max-age=300";
+        try_files $uri =404;
+    }
+
+    # Client file mirror (launcher.MIRROR_DIR = 'client'). An object's name is its content's
+    # signature, so it never changes.
+    location /client/objects/ {
+        autoindex off;
+        add_header Cache-Control "public, max-age=31536000, immutable";
         try_files $uri =404;
     }
 
